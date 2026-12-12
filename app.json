@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "Beeftaube",
+    "slug": "beeftaube",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "de.beeftaube.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Beeftaube braucht deinen Standort nur im Moment des Absendens, um die Flugzeit deiner Taube zu berechnen. Er wird nicht gespeichert."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "de.beeftaube.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "beeftaube",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Beeftaube braucht deinen Standort nur im Moment des Absendens, um die Flugzeit deiner Taube zu berechnen. Er wird nicht gespeichert."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Beeftaube nutzt die Kamera, um QR-Codes von Freunden zu scannen.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Beeftaube braucht Zugriff auf deine Fotos, damit du ein Bild an eine Taube hängen kannst.",
+          "cameraPermission": "Beeftaube nutzt die Kamera für Fotos an deine Tauben."
+        }
+      ],
+      "expo-notifications"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

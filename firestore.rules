@@ -1,0 +1,69 @@
+rules_version = '2';
+
+// Firestore-Sicherheitsregeln für Beeftaube.
+// Sie legen fest, wer welche Daten lesen und schreiben darf.
+// Grundsatz: Die App darf wenig, der Server (Cloud Functions) darf alles.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Profil mit Heimatort: nur die Person selbst. Kontakte sehen nie Koordinaten.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      // Anlegen nur zusammen mit einem Nutzernamen, der wirklich dieser Person gehört.
+      allow create: if signedIn() && request.auth.uid == uid && validProfile()
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == request.auth.uid;
+      allow update: if signedIn() && request.auth.uid == uid && validProfile()
+        // Der Nutzername darf nach dem Anlegen nicht mehr geändert werden.
+        && request.resource.data.get('username', null) == resource.data.get('username', null);
+      // TODO (später): Heimatort höchstens einmal pro Tag ändern, siehe Konzept.
+    }
+
+    function validProfile() {
+      let data = request.resource.data;
+      return data.get('homeLat', 0) is number && data.get('homeLng', 0) is number;
+    }
+
+    // Nutzernamen sind öffentlich (für Suche und QR-Code) und einmalig.
+    match /usernames/{username} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && username.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.uid == request.auth.uid;
+      // Kein update/delete: Ein vergebener Name bleibt vergeben.
+    }
+
+    // Adressbuch. Beim Hinzufügen schreibt die App auch den Gegeneintrag,
+    // damit beide sich Tauben schicken können. Dafür darf man in fremde Listen
+    // genau einen Eintrag schreiben: den über sich selbst, mit dem eigenen echten Namen.
+    match /contacts/{uid}/list/{contactUid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn()
+        && request.resource.data.contactUid == contactUid
+        && (
+          request.auth.uid == uid
+          || (request.auth.uid == contactUid
+              && get(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == request.auth.uid)
+        );
+      // TODO (später): Kontaktanfragen, Blockieren und Melden.
+    }
+
+    // Sichtbarer Teil einer Taube: Absender und Empfänger dürfen lesen.
+    // Schreiben darf nur der Server.
+    match /flights/{flightId} {
+      allow read: if signedIn()
+        && (request.auth.uid == resource.data.senderUid || request.auth.uid == resource.data.recipientUid);
+      allow write: if false;
+    }
+
+    // Inhalt einer Taube: nur wer in visibleTo steht. Der Server trägt den
+    // Empfänger erst bei der Landung ein. Vorher kann er nicht mitlesen.
+    match /messages/{flightId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.visibleTo;
+      allow write: if false;
+    }
+  }
+}

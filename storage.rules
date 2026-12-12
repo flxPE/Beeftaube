@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Speicher-Regeln für Bilder an Tauben.
+// Pfad: pigeons/{Absender-ID}/{Tauben-ID}/image.jpg
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /pigeons/{senderUid}/{flightId}/{fileName} {
+      // Hochladen: nur der Absender selbst, nur Bilder bis 5 MB, nicht nachträglich austauschen.
+      allow create: if request.auth != null
+        && request.auth.uid == senderUid
+        && fileName == 'image.jpg'
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+
+      // Ansehen: wer die Nachricht lesen darf (Absender sofort, Empfänger ab Landung).
+      allow read: if request.auth != null
+        && (request.auth.uid == senderUid
+            || request.auth.uid in firestore.get(/databases/(default)/documents/messages/$(flightId)).data.visibleTo);
+    }
+  }
+}
